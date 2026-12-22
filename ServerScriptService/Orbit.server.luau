@@ -1,6 +1,7 @@
--- Set at package creation. Ownership never comes from a remote, username or first join.
-local OWNER = 0000000000000000
-assert(OWNER > 0, "Open Orbit-Installer.html with your profile link or set OWNER above to your numeric Vortex user ID.")
+local OWNER = 0 -- Replace 0 with your numeric Vortex user ID.
+
+assert(type(OWNER) == "number" and OWNER > 0 and OWNER <= 9007199254740991 and OWNER % 1 == 0,
+    "[Orbit] Set OWNER on line 1 of ServerScriptService → Orbit to your numeric Vortex user ID.")
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage")
 local Access = game:GetService("DataStoreService")

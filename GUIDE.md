@@ -4,13 +4,13 @@ Orbit is a self-contained preview with 45 commands. It runs inside a Vortex game
 
 ## Install in three steps
 
-1. Open [Orbit-Installer.html](https://github.com/ripgrim/Orbit/releases/latest/download/Orbit-Installer.html) in a browser. Paste your Vortex profile URL or numeric user ID. Check the linked profile, then download your package. The installer runs offline and does not verify who owns the profile. The ID you choose gets full control of Orbit.
-2. Open your existing game in Studio and import the downloaded **Orbit - ID.vrtx** once. Press **Play** and check that Orbit shows **Owner**, your username and **Storage connected**. If the button is missing, check the signed-in account and Output before publishing.
-3. Publish and join the live game. To add someone, choose **Players → Staff** on their row, then **Moderator** or **Admin**. For offline users, choose **Staff → Find account** and confirm their name and ID. Studio playtests save to local storage, so assign live staff in the published game.
+1. Import [Orbit.vrtx](https://github.com/ripgrim/Orbit/releases/latest/download/Orbit.vrtx) into your game once in Vortex Studio.
+2. Open **ServerScriptService → Orbit**. Replace `0` in `local OWNER = 0` on line 1 with your numeric Vortex user ID. That account gets full control.
+3. Press **Play** and check that Orbit shows **Owner**, your username and **Storage connected**.
 
-For a standalone project with a floor and spawn, select **Download standalone demo** in the installer. Open the file through Welcome and press Play as the owner. Commands and Theme open together. Never import the demo alongside the game package.
+Publish and join the live game. To add someone, choose **Players → Staff** on their row, then **Moderator** or **Admin**. For offline users, choose **Staff → Find account** and confirm their name and ID. Studio playtests save to local storage, so assign live staff in the published game.
 
-For manual setup, download [Orbit.vrtx](https://github.com/ripgrim/Orbit/releases/latest/download/Orbit.vrtx) or [Orbit-Demo.vrtx](https://github.com/ripgrim/Orbit/releases/latest/download/Orbit-Demo.vrtx). Replace the zeros in `local OWNER = 0000000000000000` in **ServerScriptService → Orbit** with your numeric user ID before pressing Play. Both templates stop on startup until an owner is configured.
+To try Orbit separately, open [Orbit-Demo.vrtx](https://github.com/ripgrim/Orbit/releases/latest/download/Orbit-Demo.vrtx) as a new project and follow steps 2 and 3. Commands and Theme open together.
 
 ## Daily use
 
@@ -49,7 +49,7 @@ The command list also includes `goto`, `freeze`, `unfreeze`, `warn`, `kick`, `ki
 
 ## Recovery and limits
 
-To update or recover from a wrong ID, remove the following objects if present in Studio and import one new package. Check the owner before publishing. Remove the same objects to uninstall. Saved roles and bans remain in the game's DataStore across replacements, including changes of owner. Review staff after changing owners. Do not distribute a personalized file as a generic installer.
+To correct an ID, edit line 1 in **ServerScriptService → Orbit**. To uninstall, remove the objects below. To update, remove them, import the new file and set your owner ID again. Saved roles and bans remain in the game's DataStore. Review staff after changing owners.
 
 - ServerScriptService → Orbit and OrbitCommands
 - StarterPlayerScripts → OrbitClient
@@ -67,7 +67,7 @@ Orbit adds a theme editor and keybinds. Its server handles roles, owner ID, targ
 
 ## Build and verify
 
-Use Node 24 or newer. Run `npm ci --ignore-scripts`, then `npm test` to build both templates and the offline installer in `dist/` and run the installer, serialization and Luau tests. To generate personalized files locally as well, run `npm run build -- 12345` with your own ID. Keep those files private.
+Use Node 24 or newer. Run `npm ci --ignore-scripts`, then `npm test` to build both Vortex files in `dist/` and test their packaged Luau.
 
 CI builds the Go compressor in `Tools/vrtx` and passes its path in `VRTX_CLI`. Local builds use Node's Zstandard encoder when that variable is unset. Pushing a version tag such as `v0.2.0` publishes the tested files with SHA-256 checksums.
 

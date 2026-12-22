@@ -36,7 +36,7 @@ jobs:
         run: npm test
       - name: Generate checksums
         working-directory: dist
-        run: sha256sum Orbit.vrtx Orbit-Demo.vrtx Orbit-Installer.html > SHA256SUMS
+        run: sha256sum Orbit.vrtx Orbit-Demo.vrtx > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: Orbit
@@ -65,6 +65,6 @@ jobs:
           sha256sum --check SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "Orbit $GITHUB_REF_NAME" \
-            --notes "Download **Orbit-Installer.html**, open it locally and enter your Vortex profile to generate a game package or standalone demo. The two .vrtx templates require you to set OWNER in ServerScriptService → Orbit manually." \
+            --notes "Import **Orbit.vrtx** into Vortex Studio. In ServerScriptService → Orbit, replace the 0 on line 1 with your numeric Vortex user ID. Use **Orbit-Demo.vrtx** for a separate test project." \
             --generate-notes \
-            Orbit.vrtx Orbit-Demo.vrtx Orbit-Installer.html SHA256SUMS
+            Orbit.vrtx Orbit-Demo.vrtx SHA256SUMS

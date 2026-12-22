@@ -1,21 +1,9 @@
 import fs from "node:fs"
-import vm from "node:vm"
 import assert from "node:assert/strict"
 import {LuauState} from "luau-web"
 import {decode} from "../Tools/vrtx.mjs"
-const html=fs.readFileSync("dist/Orbit-Installer.html","utf8")
-let file
-const elements={}
-function element(){
-    return {value:"",addEventListener(k,fn){this[k]=fn},append(){},click(){file=this}}
-}
-const context=vm.createContext({
-    document:{getElementById:id=>elements[id]??=element(),createElement:element},
-    URL:{createObjectURL:b=>b},Blob,atob,TextEncoder,setTimeout:()=>{}
-})
-vm.runInContext(html.split("<script>")[1].split("</script>")[0],context)
 const rows=decode(fs.readFileSync("dist/Orbit.vrtx"))
-assert.match(rows[4].props.Source[1], /local OWNER = 0{16}\n/)
+assert.match(rows[4].props.Source[1], /^local OWNER = 0 /)
 const library=fs.readdirSync("ReplicatedStorage/OrbitUI").filter(n=>n.endsWith(".luau")).sort()
 assert.equal(rows.length,8+library.length)
 assert.equal(rows[7].props.Name[1],"OrbitUI")
@@ -42,47 +30,19 @@ assert.deepEqual(rows.slice(0,7).filter(r=>r.parent>=0).map(r=>[rows[r.parent].t
     ["ReplicatedStorage","RemoteEvent","OrbitEvent"],["ServerScriptService","ModuleScript","OrbitCommands"],
     ["ServerScriptService","Script","Orbit"],["StarterPlayerScripts","LocalScript","OrbitClient"]
 ])
-for(const raw of ["0","-1","2.5","abc","1e6","1;print(1)","9007199254740992","https://evilplayvortex.io/users/55/profile","https://playvortex.io/users/55/profile/4"]){
-    elements.owner.value=raw
-    elements.owner.input()
-    elements.form.submit({preventDefault(){}})
-    elements.demo.click()
-    assert.equal(elements.demo.disabled,true,raw)
-    assert.equal(elements.download.disabled,true,raw)
-    assert.equal(file,undefined)
-}
-const fixtures=[]
-for(const [name,template] of [["Orbit",rows],["Orbit-Demo",demoRows]]){
-    for(const [raw,id] of [[" https://www.playvortex.io/users/424242/profile?share=1 ","424242"],["42","42"],["playvortex.io/users/721/profile/","721"],["9007199254740991","9007199254740991"]]){
-        elements.owner.value=raw
-        elements.owner.input()
-        assert.equal(elements.download.disabled,false)
-        assert.equal(elements.demo.disabled,false)
-        file=undefined
-        if(template===rows) elements.form.submit({preventDefault(){}})
-        else elements.demo.click()
-        assert.equal(file.download,name+" - "+id+".vrtx")
-        const generated=Buffer.from(await file.href.arrayBuffer())
-        assert(generated.length>131072)
-        const changed=decode(generated)
-        const expected=structuredClone(template)
-        expected[4].props.Source[1]=expected[4].props.Source[1].replace("0000000000000000",id.padStart(16," "))
-        assert.deepEqual(changed,expected)
-        if(id==="424242") fixtures.push(changed)
-    }
-}
-console.log("Installer validation, package round-trip and owner personalization passed")
 const state=await LuauState.createAsync({print:console.log,warn:console.warn})
 try{
-    for(const template of [rows,demoRows]){
-        await assert.rejects(async()=>state.loadstring(template[4].props.Source[1],"Unconfigured",true)(),/set OWNER/)
-    }
-    for(const fixture of fixtures){
+    for(const fixture of [rows,demoRows]){
+        const server=fixture[4].props.Source[1]
+        const setOwner=id=>server.replace(/^local OWNER = 0 /,"local OWNER = "+id+" ")
+        for(const id of ["0","-1","2.5","9007199254740992",'"42"']){
+            await assert.rejects(async()=>state.loadstring(setOwner(id),"InvalidOwner",true)(),/Set OWNER/)
+        }
         const demoMode=fixture.find(row=>row.type==="LocalScript").attrs.OrbitPreview?.[1]??false
         const modules={}
         for(const row of fixture.filter(r=>r.props.Source)){
             const name=row.props.Name[1]
-            modules[name]=row.props.Source[1]
+            modules[name]=name==="Orbit"?setOwner("424242"):row.props.Source[1]
             state.loadstring(modules[name],name,true)
         }
         const harness=fs.readFileSync("Tests/suite.luau.test","utf8")

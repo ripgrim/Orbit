@@ -1,0 +1,405 @@
+local now, clock = 100000, 0
+local os = {
+    date = os.date,
+    time = function()
+        return now
+    end,
+    clock = function()
+        return clock
+    end,
+}
+local task = {
+    spawn = function(fn)
+        fn()
+    end,
+    wait = coroutine.yield,
+    delay = function() end,
+}
+local function signal()
+    local callbacks = {}
+    return {
+        Connect = function(_, f)
+            table.insert(callbacks, f)
+            return { Disconnect = function() end }
+        end,
+        fire = function(...)
+            for _, callback in ipairs(callbacks) do
+                callback(...)
+            end
+        end,
+    }
+end
+local function folder(children)
+    return {
+        GetChildren = function()
+            return children
+        end,
+        WaitForChild = function(_, name)
+            for _, child in ipairs(children) do
+                if child.Name == name then
+                    return child
+                end
+            end
+            error(name)
+        end,
+    }
+end
+local players = { PlayerAdded = signal(), PlayerRemoving = signal(), online = {} }
+function players:GetPlayers()
+    return self.online
+end
+function players:GetUserIdFromNameAsync(n)
+    assert(n == "offline")
+    return 72
+end
+function players:GetNameFromUserIdAsync(id)
+    assert(id == 72)
+    return "Offline"
+end
+local function player(id, name)
+    local h = { Health = 3, MaxHealth = 100, WalkSpeed = 21, JumpPower = 45 }
+    local char = {
+        Humanoid = h,
+        HumanoidRootPart = { Anchored = false },
+        FindFirstChild = function(self, k)
+            return self[k]
+        end,
+    }
+    local p = {
+        Name = name,
+        UserId = id,
+        Character = char,
+        Chatted = signal(),
+        Kick = function(self, r)
+            self.kicked = r
+        end,
+    }
+    table.insert(players.online, p)
+    players.PlayerAdded.fire(p)
+    return p
+end
+local owner = player(424242, "Owner")
+local stranger = player(2, "Newbie")
+local admin = player(3, "Admin")
+local mod = player(4, "Mod")
+local event = { Name = "OrbitEvent", OnServerEvent = signal(), OnClientEvent = signal() }
+function event:FireClient(p, op, value, name)
+    p[op] = value
+    if op == "closed" then
+        p.state = nil
+    end
+    if p == players.LocalPlayer then
+        self.OnClientEvent.fire(op, value, name)
+    end
+end
+local function request(p, op, value)
+    clock += 1
+    event.OnServerEvent.fire(p, op, value)
+end
+function event:FireServer(op, arg)
+    request(players.LocalPlayer, op, arg)
+end
+local function run(p, line)
+    p.notice = nil
+    request(p, "run", line)
+    assert(p.notice ~= "Action failed. Check server output.", line)
+    return p.notice or ""
+end
+local online, failWrite = true, false
+local policy
+local db = {}
+
+function db:GetAsync()
+    assert(online)
+    return policy
+end
+function db:UpdateAsync(key, fn)
+    assert(not failWrite)
+    local next = fn(policy)
+    if next then
+        policy = next
+    end
+    return next
+end
+local filter = {
+    FilterStringAsync = function(_, s)
+        assert(s ~= "reject")
+        return {
+            GetNonChatStringForBroadcastAsync = function()
+                return "filtered"
+            end,
+        }
+    end,
+}
+function event:FireAllClients(...)
+    for _, p in ipairs(players.online) do
+        self:FireClient(p, ...)
+    end
+end
+local appearance = {}
+function db:GetDataStore(name)
+    if name == "OrbitAppearance_v1" then
+        return {
+            GetAsync = function(_, k)
+                return appearance[k]
+            end,
+            SetAsync = function(_, k, v)
+                appearance[k] = v
+            end,
+        }
+    end
+    return self
+end
+local library = folder({})
+library.Name = "OrbitUI"
+local services = {
+    Lighting = {},
+    Players = players,
+    DataStoreService = db,
+    TextService = filter,
+    ReplicatedStorage = folder({ event, library }),
+    UserInputService = { InputBegan = signal() },
+}
+local game = {
+    GetService = function(_, k)
+        return assert(services[k], k)
+    end,
+}
+local script = {
+    Name = "Orbit",
+    GetAttribute = function(_,key)
+        return key=="OrbitPreview" and demo
+    end,
+}
+script.Parent = folder({ script, { Name = "OrbitCommands" } })
+-- runtime
+local loaders, modules = {}, {}
+-- modules
+function library:WaitForChild(key)
+    assert(loaders[key], key)
+    return { Name = key, Parent = self }
+end
+local function require(module)
+    local k = module.Name
+    if not modules[k] then
+        modules[k] = loaders[k](module, require)
+    end
+    return modules[k]
+end
+local server = coroutine.create(function()
+    -- include Orbit
+end)
+local function poll()
+    local ok, v = coroutine.resume(server)
+    assert(ok, v)
+    assert(v == 30)
+end
+poll()
+for _, p in ipairs(players.online) do
+    request(p, "ready")
+end
+assert(owner.state.rank == 3 and owner.state.healthy and not stranger.state)
+assert(#owner.state.catalog == 45, #owner.state.catalog)
+run(stranger, "staff me admin")
+assert(not policy)
+assert(run(owner, "staff 3 admin"):find("Done"))
+assert(run(owner, "staff Mod mod"):find("Done"))
+assert(mod.state.rank == 1 and admin.state.rank == 2)
+run(mod, "day")
+assert(not services.Lighting.ClockTime)
+run(admin, "night")
+assert(services.Lighting.ClockTime == 0)
+run(admin, "staff Newbie admin")
+assert(not stranger.state)
+run(admin, "kick Owner")
+run(mod, "freeze Admin")
+assert(not owner.kicked and not admin.Character.HumanoidRootPart.Anchored)
+run(mod, "freeze Newbie")
+assert(stranger.Character.HumanoidRootPart.Anchored)
+run(mod, "unfreeze Newbie")
+assert(not stranger.Character.HumanoidRootPart.Anchored)
+run(admin, "speed all 66")
+assert(stranger.Character.Humanoid.WalkSpeed == 66 and owner.Character.Humanoid.WalkSpeed == 21)
+run(owner, "unspeed Newbie")
+assert(stranger.Character.Humanoid.WalkSpeed == 21)
+run(owner, "speed me 999")
+assert(owner.Character.Humanoid.WalkSpeed == 21)
+run(owner, "heal me")
+assert(owner.Character.Humanoid.Health == 100)
+run(mod, "warn Newbie reject")
+assert(not stranger.notice)
+run(mod, "warn Newbie hello")
+assert(stranger.notice == "Warning: filtered")
+run(mod, "ban Newbie perm text")
+run(mod, "ban Newbie 8d text")
+assert(not stranger.kicked)
+failWrite = true
+run(owner, "staff Newbie admin")
+assert(not stranger.state)
+failWrite = false
+run(mod, "ban Newbie 5m text")
+assert(stranger.kicked and policy.bans["2"].untilTime == now + 300)
+now += 301
+stranger.kicked = nil
+poll()
+assert(not stranger.kicked)
+run(admin, "ban offline perm text")
+local late = player(72, "Offline")
+assert(late.kicked)
+run(admin, "unban 72")
+assert(not policy.bans["72"])
+run(owner, "staff 3 remove")
+assert(not admin.state)
+clock += 1
+owner.Chatted.fire(";day")
+assert(services.Lighting.ClockTime == 0)
+run(owner, "chat on")
+clock += 1
+owner.Chatted.fire(";day")
+assert(services.Lighting.ClockTime == 12)
+online = false
+poll()
+assert(not mod.state and owner.state.rank == 3 and not owner.state.healthy)
+online = true
+poll()
+assert(mod.state.rank == 1)
+local nextPolicy = table.clone(policy)
+nextPolicy.revision += 1
+nextPolicy.staff = {}
+policy = nextPolicy
+run(mod, "ban Newbie 1h text")
+assert(not stranger.kicked)
+poll()
+assert(not mod.state)
+print("Roles, hierarchy, targeting, bans, chat, filtering, storage failures and concurrent revocation passed")
+
+run(stranger, ";cmds")
+assert(stranger.window == "cmds" and stranger.state.rank == 0 and #stranger.state.catalog == 9)
+assert(not stranger.state.bans and not stranger.state.staff and not stranger.state.log)
+run(stranger, ";logs")
+assert(stranger.window == "cmds")
+run(owner, ';message Newbie "hello ;day"')
+assert(stranger.message == "MessageGUI" and services.Lighting.ClockTime == 12)
+run(owner, ";notify Newbie reject")
+assert(stranger.message == "MessageGUI")
+run(owner, ";serveralert test")
+assert(stranger.message == "AlertGUI")
+run(stranger, ";serverhint test")
+assert(stranger.message == "AlertGUI")
+request(owner, "save", { key = "Invalid" })
+assert(not appearance["424242"])
+players.LocalPlayer = owner
+do
+    -- include OrbitClient
+end
+local function frame()
+    clock += 0.2
+    services.RunService.RenderStepped.fire()
+end
+local function find(kind, key, prop)
+    for _, n in ipairs(nodes) do
+        if n.Parent and n.ClassName == kind and n[prop or "Text"] == key then
+            return n
+        end
+    end
+    error("Missing " .. kind .. " " .. key)
+end
+local function click(name)
+    find("TextButton", name).MouseButton1Click.fire()
+    frame()
+    frame()
+end
+local function typeText(hint, text, enter)
+    local box = find("TextBox", hint, "PlaceholderText")
+    box:CaptureFocus()
+    box.Text = text
+    box:GetPropertyChangedSignal("Text").fire()
+    box.focus = false
+    box.FocusLost.fire(enter == true)
+    frame()
+    frame()
+end
+frame()
+if demo then
+    local function window(title)
+        local root=find("TextLabel",title).Parent.Parent
+        return root.Position.X.Offset, root.Position.Y.Offset, root.Size.X.Offset, root.Size.Y.Offset
+    end
+    local x,y,w,h=window("Orbit Admin Commands")
+    local u,v,a,b=window("Orbit Admin Theme")
+    assert(x==550 and y==312 and w==340 and h==360)
+    assert(u==1105 and v==320 and a==420 and b==440)
+    find("TextButton","v  Player (9)")
+    click("Orbit")
+else
+    click("Commands")
+    click("Theme")
+end
+find("TextLabel", "Orbit Admin Commands")
+find("TextLabel", "Orbit Admin Theme")
+find("TextButton", ";cmds")
+typeText("Search commands",";heal",false)
+find("TextButton",";heal")
+assert(not pcall(find,"TextButton",";day"))
+typeText("Search commands","",false)
+click("#3F6D24 Button")
+typeText("RRGGBB", "123456", true)
+click("Save Theme")
+assert(appearance["424242"].Button == "123456")
+click("Reset Defaults")
+clock+=8
+local prefs=table.clone(appearance["424242"])
+prefs.extra="ignored"
+prefs.key="F3"
+request(owner,"save",prefs)
+assert(appearance["424242"].key=="F3" and not appearance["424242"].extra)
+assert(not appearance["2"])
+find("TextButton", "#3F6D24 Button")
+click("Players")
+click("Actions")
+click(";heal")
+click("Run")
+click("Staff")
+typeText("Username or user ID", "Newbie", true)
+click("Moderator")
+assert(stranger.state.rank == 1)
+click("Bans")
+typeText("Username or ID", "72")
+typeText("Reason shown to player", "Testing")
+click("Review ban")
+poll()
+click("Confirm ban")
+assert(policy.bans["72"].untilTime == now + 86400)
+click("Unban")
+click("Run")
+assert(not policy.bans["72"])
+click("Logs")
+click("Ranks")
+click("Settings")
+click("Disable chat commands")
+assert(not policy.chat)
+for _, cmd in ipairs({
+    "keybinds",
+    "credits",
+    "theme",
+    "ping",
+    "info",
+    "timedate",
+    "numplayers",
+    "cmds",
+    "serveralert",
+    "servermessage",
+    "servernotify",
+    "serverhint",
+}) do
+    run(owner, cmd:find("server") and cmd .. " test" or cmd)
+    frame()
+    frame()
+end
+services.UserInputService.InputBegan.fire({ UserInputType = "Keyboard", KeyCode = "Escape" }, false)
+frame()
+services.UserInputService.InputBegan.fire({ UserInputType = "Keyboard", KeyCode = "Semicolon" }, false)
+frame()
+typeText("Type a command or choose one below", "speed me 38", true)
+assert(owner.Character.Humanoid.WalkSpeed == 38)
+print("VTGui, colors, command picker, player actions, staff, bans, logs, messages, shortcuts passed")

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbit Admin for Vortex</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#80f1c9;--muted:#adb8c9}
+body{min-height:100svh;margin:0;background:radial-gradient(ellipse at 16% 18%,#15343a 0%,transparent 48%),#0b1019;color:#f4f7fc;font:16px/1.55 system-ui,sans-serif;display:grid;place-items:center;padding:24px}
+main{width:min(100%,890px);min-width:0}
+header,footer,.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:0 0 30px}
+.brand{font-weight:650;font-size:22px;letter-spacing:-.75px}
+small,footer,p,output{color:var(--muted)}
+article{display:grid;grid-template-columns:1fr 1.24fr;border:1px solid #ffffff20;border-radius:24px;overflow:hidden;background:#151d2b;box-shadow:0 32px 80px #03071066}
+aside{position:relative;isolation:isolate;background:linear-gradient(165deg,#233e4a,#12222d);overflow:hidden;padding:44px 36px 150px}
+aside svg{position:absolute;width:115%;left:-7%;bottom:-19%;z-index:-1}
+h1{font-size:clamp(36px,4vw,50px);line-height:1.04;letter-spacing:-.052em;margin:0 0 20px;text-wrap:balance}
+aside p{color:#cfdee3;max-width:30ch;margin:0}
+form{padding:42px 36px;min-width:0}
+input,button{font:inherit;border-radius:11px;padding:14px;width:100%}
+input{color:white;border:1px solid #455469;background:#0f1621;font-size:15px;margin-top:10px}
+:focus-visible{outline:2px solid var(--mint);outline-offset:4px}
+label,button{font-weight:600}
+button{background:var(--mint);color:#0b2720;cursor:pointer;border:0}
+#demo{margin-top:10px;background:transparent;color:var(--mint);border:1px solid #455469;padding:9px}
+#demo:disabled{color:var(--muted)}
+button:disabled{background:#374557;color:#bdc9da;cursor:default}
+button:enabled:hover{background:#a5ffdc}
+output{display:block;min-height:68px;font-size:14px;padding:10px 0 12px}
+output.invalid{color:#ffb9ae}
+a{color:var(--mint)}
+ol{list-style:none;padding:22px 0 0;margin:28px 0 0;border-top:1px solid #ffffff19;display:grid;gap:14px}
+li{display:flex;align-items:baseline;gap:12px;color:#c9d2de;font-size:15px}
+b{font:13px ui-monospace,monospace;color:var(--mint)}
+footer{font-size:13px;margin-top:22px;flex-wrap:wrap}
+kbd{border:1px solid #566174;border-radius:4px;padding:0 6px;color:white}
+@media(max-width:730px){body{padding:18px}main{max-width:480px}article{grid-template-columns:1fr}aside,form{padding:26px}aside svg{width:45%;left:65%;bottom:28%;opacity:.38}aside p{max-width:90%}header{padding-bottom:20px}}
+</style>
+<main>
+<header><div class="brand"><svg width="40" height="36" viewBox="0 0 46 42" aria-hidden="true"><circle cx="23" cy="21" r="13" fill="#80f1c9"/><ellipse cx="23" cy="21" rx="23" ry="7" stroke="#17313a" stroke-width="5" fill="none" transform="rotate(-30 23 21)"/><ellipse cx="23" cy="21" rx="23" ry="7" stroke="#80f1c9" stroke-width="2" fill="none" transform="rotate(-30 23 21)"/></svg>Orbit Admin</div><small>For Vortex Studio</small></header>
+<article>
+<aside>
+<h1>Set up your admin panel.</h1>
+<p>Give your account owner access, then manage staff, players and bans in the game.</p>
+<svg viewBox="0 0 460 300" aria-hidden="true">
+<defs><radialGradient id="core" cx=".26" cy=".1" r=".88"><stop stop-color="#bdffe4"/><stop offset=".52" stop-color="#51c0ab"/><stop offset="1" stop-color="#194154"/></radialGradient></defs>
+<g transform="translate(224 176) rotate(-22)" stroke="#a7ffe4" fill="none">
+<ellipse rx="224" ry="65" opacity=".25"/><ellipse rx="190" ry="48" opacity=".45"/><circle r="112" stroke="none" fill="url(#core)"/>
+<path d="M-190 0 A190 48 0 0 0 190 0" stroke-width="2"/><circle cx="153" cy="28" r="7" fill="#aeffdf"/>
+</g></svg>
+</aside>
+<form id="form">
+<label for="owner">Your Vortex profile URL or user ID</label>
+<input id="owner" placeholder="playvortex.io/users/12345/profile" spellcheck="false" autocomplete="off" aria-describedby="hint" required>
+<output id="hint" aria-live="polite"></output>
+<button id="download" disabled>Download Orbit.vrtx ↓</button>
+<button id="demo" type="button" disabled>Download standalone demo ↓</button>
+<ol>
+<li><b>01</b><span>Open your game in Vortex Studio and import the downloaded file once.</span></li>
+<li><b>02</b><span>Press Play and check your Owner role. Press <kbd>;</kbd> for commands.</span></li>
+<li><b>03</b><span>Publish your game. Add moderators under Staff when you join the live server.</span></li>
+</ol>
+</form>
+</article>
+<footer><span>Generated locally on your device</span><span>Orbit Admin · Preview 0.2</span></footer>
+</main>
+<script>
+const form=document.getElementById("form"), input=document.getElementById("owner"), hint=document.getElementById("hint"), button=document.getElementById("download")
+const demo=document.getElementById("demo")
+const packages=%%PACKAGES%%
+function parseId(raw) {
+    const value=raw.trim()
+    const id=value.match(/^(?:https:\/\/)?(?:www\.)?playvortex\.io\/users\/(\d+)\/profile\/?(?:[?#].*)?$/i)?.[1] ?? value
+    return /^[1-9]\d{0,15}$/.test(id) && Number.isSafeInteger(Number(id)) ? id : null
+}
+function update() {
+    const id=parseId(input.value)
+    demo.disabled=button.disabled=!id
+    hint.className=!id && input.value ? "invalid" : ""
+    hint.textContent=input.value ? "Use a Vortex profile link or a positive numeric user ID." : "Copy the address from your own Vortex profile."
+    if(id){
+        const link=document.createElement("a")
+        link.href="https://playvortex.io/users/"+id+"/profile"
+        link.textContent="Check profile #"+id
+        link.target="_blank"
+        link.rel="noopener noreferrer"
+        hint.textContent="This account will have full control. "
+        hint.append(link)
+    }
+}
+input.addEventListener("input",update)
+update()
+function download(isDemo) {
+    const id=parseId(input.value)
+    if(!id) return update()
+    const {data,offset}=isDemo?packages.demo:packages.game
+    const file=Uint8Array.from(atob(data),c=>c.charCodeAt(0))
+    file.set(new TextEncoder().encode(id.padStart(16," ")),offset)
+    const a=document.createElement("a")
+    a.href=URL.createObjectURL(new Blob([file],{type:"application/octet-stream"}))
+    a.download=(isDemo?"Orbit-Demo":"Orbit")+" - "+id+".vrtx"
+    a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+    hint.textContent=isDemo?"Open "+a.download+" as a separate project in Studio and press Play.":"Prepared "+a.download+". Import it into your game."
+}
+form.addEventListener("submit",event=>{
+    event.preventDefault()
+    download(false)
+})
+demo.addEventListener("click",()=>download(true))
+</script>
+</html>

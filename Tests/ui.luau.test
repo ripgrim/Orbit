@@ -1,0 +1,135 @@
+-- Minimal Vortex host. Drive the real VTGui frame loop, nodes and inputs.
+local builtinPrint, realType = print, typeof
+local function print(...)
+    local message = tostring(...)
+    if message:find("[VTGui]", 1, true) then
+        error(message)
+    end
+    builtinPrint(...)
+end
+local nodes = {}
+local function namespace()
+    return setmetatable({}, {
+        __index = function(t, k)
+            t[k] = k
+            return k
+        end,
+    })
+end
+local Enum = setmetatable({}, {
+    __index = function(t, k)
+        t[k] = namespace()
+        return t[k]
+    end,
+})
+local Vector2 = {}
+local vec = {
+    __add = function(a, b)
+        return Vector2.new(a.X + b.X, a.Y + b.Y)
+    end,
+}
+function Vector2.new(x, y)
+    return setmetatable({ X = x or 0, Y = y or 0 }, vec)
+end
+Vector2.zero = Vector2.new()
+local function typeof(v)
+    if getmetatable(v) == vec then
+        return "Vector2"
+    end
+    return realType(v)
+end
+local Color3 = {}
+function Color3.new(r, g, b)
+    return {
+        R = r,
+        G = g,
+        B = b,
+        Lerp = function(a, v, t)
+            return Color3.new(a.R + (v.R - a.R) * t, a.G + (v.G - a.G) * t, a.B + (v.B - a.B) * t)
+        end,
+    }
+end
+function Color3.fromRGB(r, g, b)
+    return Color3.new(r / 255, g / 255, b / 255)
+end
+local UDim, UDim2 = {}, {}
+function UDim.new(s, v)
+    return { Scale = s or 0, Offset = v or 0 }
+end
+function UDim2.new(s, x, t, y)
+    return { X = UDim.new(s, x), Y = UDim.new(t, y) }
+end
+function UDim2.fromOffset(x, y)
+    return UDim2.new(0, x, 0, y)
+end
+function UDim2.fromScale(x, y)
+    return UDim2.new(x, 0, y, 0)
+end
+local Instance = {}
+function Instance.new(kind)
+    local size = kind == "ScreenGui" and Vector2.new(1920, 984) or Vector2.new(340, 360)
+    local node = {
+        ClassName = kind,
+        AbsoluteSize = size,
+        AbsolutePosition = Vector2.zero,
+        AbsoluteWindowSize = size,
+        Position = UDim2.new(),
+        Size = UDim2.new(),
+        events = {},
+    }
+    for _, name in ipairs({
+        "MouseButton1Click",
+        "InputBegan",
+        "InputEnded",
+        "Focused",
+        "FocusLost",
+        "MouseEnter",
+        "MouseLeave",
+    }) do
+        node[name] = signal()
+    end
+    function node:GetPropertyChangedSignal(k)
+        if not self.events[k] then
+            self.events[k] = signal()
+        end
+        return self.events[k]
+    end
+    function node:FindFirstChild(k)
+        for _, c in ipairs(nodes) do
+            if c.Parent == self and c.Name == k then
+                return c
+            end
+        end
+    end
+    function node:Destroy()
+        for _, c in ipairs(nodes) do
+            if c.Parent == self then
+                c:Destroy()
+            end
+        end
+        self.Parent = nil
+    end
+    function node:IsFocused()
+        return self.focus == true
+    end
+    function node:CaptureFocus()
+        self.focus = true
+        self.Focused.fire()
+    end
+    table.insert(nodes, node)
+    return node
+end
+local pg = Instance.new("PlayerGui")
+function owner:WaitForChild(k)
+    assert(k == "PlayerGui")
+    return pg
+end
+services.RunService = { RenderStepped = signal() }
+services.UserInputService.InputChanged = signal()
+services.UserInputService.InputEnded = signal()
+function services.UserInputService:GetMouseLocation()
+    return Vector2.new(1800, 900)
+end
+function filter:GetTextSize(s, size)
+    return Vector2.new(#s * 8, size)
+end

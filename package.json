@@ -1,0 +1,9 @@
+{
+  "name": "orbit-admin-vortex",
+  "private": true,
+  "scripts": {
+    "build": "node Tools/build.mjs",
+    "test": "node Tools/build.mjs && node Tests/run.mjs"
+  },
+  "devDependencies": { "luau-web": "1.5.1" }
+}
